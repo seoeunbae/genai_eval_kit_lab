@@ -137,3 +137,41 @@ def display_evaluation_result(eval_result_obj: types.EvaluationResult, candidate
     b64_html = base64.b64encode(html_content.encode('utf-8')).decode('utf-8')
     data_uri = f"data:text/html;charset=utf-8;base64,{b64_html}"
     display.display(display.IFrame(data_uri, width="100%", height="800px"))
+
+import base64
+from google.cloud import storage
+from IPython.display import HTML
+
+storage_client = storage.Client()
+
+def path_to_image_html(path):
+    try:
+        if isinstance(path, dict):
+            uri = path['parts'][0]['file_data']['file_uri']
+        else:
+            uri = str(path)
+
+        if uri.startswith("gs://"):
+            path_parts = uri.replace("gs://", "").split("/", 1)
+            bucket_name = path_parts[0]
+            blob_name = path_parts[1]
+
+            bucket = storage_client.bucket(bucket_name)
+            blob = bucket.blob(blob_name)
+
+            if not blob.exists():
+                return f"Not Found: {blob_name}"
+
+            content = blob.download_as_bytes()
+            encoded = base64.b64encode(content).decode('utf-8')
+
+            mime_type = "image/png"
+            if blob_name.lower().endswith(".jpg") or blob_name.lower().endswith(".jpeg"):
+                mime_type = "image/jpeg"
+
+            return f'<img src="data:{mime_type};base64,{encoded}" width="200">'
+
+    except Exception as e:
+        return f"Error: {str(e)[:50]}"
+
+    return "No Image"
